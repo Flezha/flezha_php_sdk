@@ -201,6 +201,23 @@ final class Ctx
     }
 
     /**
+     * The channels this relay's routed call ends may reach, as `tools/list`
+     * on the controller's MCP endpoint gives them (`name`, `description`,
+     * `inputSchema`), each with its `factory`, `channel` and the `argument`
+     * holding the request value. Read from the runner's copy, which the
+     * controller keeps current, so it never waits; empty for a relay with no
+     * routed end.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function callable(): array
+    {
+        $entries = (new Control($this->bridge->adminCall(...)))->call('Relay.callable', $this->spec->factoryId);
+
+        return is_array($entries) ? array_values($entries) : [];
+    }
+
+    /**
      * Ask the controller for a steps instance of `$factoryId`, with
      * `$payload` as its first input. Returns the handle at once: the call never
      * waits, and a refusal reaches only a read of the handle.
@@ -403,15 +420,26 @@ final class Ctx
     {
         $outputs = [];
         foreach (Transforms::apply($call->transforms, $value) as $request) {
+            // A routed request carries its route under the keys the core
+            // stamps a routed end's target from.
+            $routed = $call->routed ? $request : null;
+            if ($routed !== null && !$routed instanceof Routed) {
+                throw new \TypeError("routed call on '{$channel->name}' takes a Routed");
+            }
+            $route = $routed === null ? [] : ['flz.call' => $routed->relay, 'flz.call_channel' => $routed->channel];
             $outputs[] = [
                 'target' => 'plugin',
                 'channel' => null,
                 'consumer' => null,
                 'plugin_channel' => $channel->name,
-                'key' => $call->keyBy !== null ? (string) ($call->keyBy)($request) : null,
+                'key' => match (true) {
+                    $routed !== null => $routed->key,
+                    $call->keyBy !== null => (string) ($call->keyBy)($request),
+                    default => null,
+                },
                 'event_time' => null,
-                'metadata' => $this->metadata($metadata),
-                'payload' => ($call->encode)($request),
+                'metadata' => $this->metadata($metadata) + $route,
+                'payload' => ($call->encode)($routed === null ? $request : $routed->value),
             ];
         }
 

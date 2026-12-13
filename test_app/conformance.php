@@ -267,6 +267,7 @@ final class RowInterpreter
             'call_factory' => $edge->call(factory: $arg, deadlineMs: 500),
             'call_factory_nocreate' => $edge->call(factory: $arg, deadlineMs: 500, create: false),
             'call_deadline' => $edge->call('pricing', deadlineMs: (int) $arg),
+            'call_routed' => $edge->call(deadlineMs: 500, only: array_values(array_filter(explode(',', $arg)))),
             'call', 'call_unread' => $edge->call($arg, deadlineMs: 500),
             default => throw new \RuntimeException("the fixture spells a call this interpreter does not map: $verb"),
         };

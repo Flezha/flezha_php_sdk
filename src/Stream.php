@@ -201,6 +201,12 @@ final class Stream
      * `$codec` the format of both the request and the answer, JSON by default.
      * A call is not an edge, so the Response channel may feed this tasklet. A
      * channel ends in one output or one call.
+     *
+     * With `$only` and no target the end is routed: each value is a
+     * {@see Routed} naming its own relay and entry channel, an instance of one
+     * of the factories listed (at most 32). A routed call starts no instance.
+     *
+     * @param list<string>|null $only
      */
     public function call(
         ?string $target = null,
@@ -210,6 +216,7 @@ final class Stream
         ?string $channel = null,
         ?string $answerChannel = null,
         ?ChannelCodec $codec = null,
+        ?array $only = null,
     ): self {
         if ($deadlineMs === null) {
             throw new \ArgumentCountError('call() takes deadlineMs');
@@ -221,16 +228,26 @@ final class Stream
         $source = $this->channel();
         $codec ??= ChannelCodec::Json;
         $response = "{$source->name}.response";
+        $routed = $only !== null;
+        $link = self::callLink($target, $factory, $deadlineMs, $create && !$routed, $channel, $answerChannel, $response);
         $this->builder->linkChain(
             $this->from,
             $this->pending['chain'] ?? null,
-            self::callLink($target, $factory, $deadlineMs, $create, $channel, $answerChannel, $response),
+            $routed ? $link + ['only' => array_values($only)] : $link,
         );
         // First call wins, as for an output; a second end is the core's to refuse.
-        $source->call ??= new CallEnd($this->transforms(), $this->pending['keyBy'] ?? null, $codec->encoder($source));
+        $source->call ??= new CallEnd(
+            $this->transforms(),
+            $this->pending['keyBy'] ?? null,
+            $codec->encoder($source),
+            $routed,
+        );
         $decode = $codec->decoder($source);
 
-        return $this->builder->input($response, static fn (string $bytes): Response => Response::decode($bytes, $decode));
+        return $this->builder->input(
+            $response,
+            static fn (string $bytes): Response => Response::decode($bytes, $decode, $routed),
+        );
     }
 
     /**

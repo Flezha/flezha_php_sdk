@@ -49,6 +49,11 @@ abstract class RefusingSpawnBridge implements SpawnBridge
         throw self::unexpected(__FUNCTION__);
     }
 
+    public function adminCall(string $verb, string $args): string
+    {
+        throw self::unexpected(__FUNCTION__);
+    }
+
     private static function unexpected(string $call): \LogicException
     {
         return new \LogicException("this test does not expect $call");

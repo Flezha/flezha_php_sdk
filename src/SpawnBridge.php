@@ -65,4 +65,7 @@ interface SpawnBridge
 
     /** End a begun effect without keeping anything; a no-op when none is begun. */
     public function effectRelease(int $token, int $item, string $name): void;
+
+    /** Run an admin verb, its arguments and answer as JSON. */
+    public function adminCall(string $verb, string $args): string;
 }

@@ -33,14 +33,15 @@ final readonly class Response
     /**
      * The Response a controller's envelope carries, read by the core's
      * decoder; a payload that is no envelope throws `call.malformed_response`.
-     * `$decode` reads the request's and the answer's bytes.
+     * `$decode` reads the request's and the answer's bytes; a routed end's
+     * request is a {@see Routed} naming no relay.
      *
      * @param callable(string):mixed $decode
      */
-    public static function decode(string $payload, callable $decode): self
+    public static function decode(string $payload, callable $decode, bool $routed = false): self
     {
         [$target, $created, $request, $answered, $result] = Core::responseDecode($payload);
-        $request = $decode($request);
+        $request = $routed ? new Routed('', '', $decode($request)) : $decode($request);
 
         return new self(
             request: $request,

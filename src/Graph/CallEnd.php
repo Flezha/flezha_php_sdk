@@ -20,6 +20,7 @@ final class CallEnd
         public readonly array $transforms,
         public readonly mixed $keyBy,
         public readonly mixed $encode,
+        public readonly bool $routed = false,
     ) {
     }
 }

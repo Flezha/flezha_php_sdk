@@ -22,6 +22,9 @@ declare(strict_types=1);
  *   turn and reading the outcome as its next turn.
  * - `call_orders_steps`: `call_orders` as a durable per-input session, so
  *   `order_ask`'s channel ends only in the call.
+ * - `call_router`: routes each `<relay>:<text>` turn to that relay's `in`,
+ *   which only a `call_pricing` relay may be; each outcome line ends with the
+ *   tools `$ctx->callable()` reads.
  *
  * Every outcome is written to an output as one line,
  * `<request>=ok:<answer>@<target>/<created>` or
@@ -36,6 +39,7 @@ use Flezha\ChannelCodec;
 use Flezha\Ctx;
 use Flezha\Exception\NonRetryableException;
 use Flezha\Response;
+use Flezha\Routed;
 use Flezha\Tasklet;
 
 final class RelayCall
@@ -114,7 +118,43 @@ final class CallPricing extends \Flezha\Relay
 {
     public static function channels(ChannelBuilder $c): void
     {
-        $c->input('in', codec: ChannelCodec::Text)->into(PricingQuote::class)->output('quotes');
+        $c->input('in', codec: ChannelCodec::Text, description: 'Prices a request')
+            ->into(PricingQuote::class)
+            ->output('quotes');
+    }
+}
+
+#[Tasklet\Spec(name: 'router_ask')]
+final class RouterAsk extends Tasklet
+{
+    public function run(mixed $input, Ctx $ctx): void
+    {
+        $ctx->emit(new Routed(RelayCall::session($input), 'in', $input));
+    }
+}
+
+#[Tasklet\Spec(name: 'router_answer')]
+final class RouterAnswer extends Tasklet
+{
+    public function run(mixed $input, Ctx $ctx): void
+    {
+        $line = new Response($input->request->value, $input->value, $input->error, $input->target, $input->created);
+        $tools = implode(',', array_column($ctx->callable(), 'name'));
+        $ctx->emit(RelayCall::render($line) . " tools={$tools}");
+    }
+}
+
+#[Relay(factoryId: 'call_router')]
+final class CallRouter extends \Flezha\Relay
+{
+    public static function channels(ChannelBuilder $c): void
+    {
+        $c->input('in', codec: ChannelCodec::Text)
+            ->into(RouterAsk::class)
+            ->named('route')
+            ->call(deadlineMs: RelayCall::DEADLINE_MS, codec: ChannelCodec::Text, only: ['call_pricing'])
+            ->into(RouterAnswer::class)
+            ->output('routed');
     }
 }
 
@@ -344,6 +384,7 @@ final class CallFixtures
             CallGateway::class,
             CallToolSession::class,
             CallOrdersSteps::class,
+            CallRouter::class,
         ];
     }
 

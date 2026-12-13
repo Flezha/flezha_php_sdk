@@ -86,6 +86,11 @@ final class FakeCore implements SpawnBridge
      * have: `spawned` under the given id, or under an id shaped like a
      * generated one, and `skipped_on_replay` on a replay.
      */
+    public function adminCall(string $verb, string $args): string
+    {
+        return '[]';
+    }
+
     public function spawnRequest(
         int $token,
         string $factoryId,
