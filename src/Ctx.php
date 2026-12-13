@@ -250,8 +250,10 @@ final class Ctx
      * the outside service {@see stableId()} as an idempotency key where it
      * takes one. `$name` names the call: a non-empty string of at most 255
      * bytes, counted per invocation, so a call of another name added before
-     * this one leaves its kept result where it was. One call runs at a time;
-     * a concurrent one is refused.
+     * this one leaves its kept result where it was. Calls run one after
+     * another; a call made inside another call's function runs beside it, so
+     * its name is used once: a name still running, or one that already ran
+     * beside another call, is refused.
      *
      * The result is encoded as an output naming no codec encodes a value (a
      * string as it stands, anything else as JSON) and read back as JSON, else
@@ -279,13 +281,13 @@ final class Ctx
             $value = $fn();
             $encoded = $codec !== null ? $codec->encode($value) : ChannelCodec::plain($value, "effect '{$name}'");
             $first = $status === 'run'
-                ? self::effectRefusals(fn (): ?string => $this->bridge->effectEnd($this->token, $item, $encoded))
+                ? self::effectRefusals(fn (): ?string => $this->bridge->effectEnd($this->token, $item, $name, $encoded))
                 : null;
 
             return self::effectDecode($first ?? $encoded, $codec);
         } finally {
             // A no-op once the end has kept the result.
-            $this->bridge->effectRelease($this->token, $item);
+            $this->bridge->effectRelease($this->token, $item, $name);
         }
     }
 

@@ -61,8 +61,8 @@ interface SpawnBridge
      * the controller: null to return the call's own result, else the result
      * kept first. A refusal throws its {@see Exception\FlezhaException}.
      */
-    public function effectEnd(int $token, int $item, string $payload): ?string;
+    public function effectEnd(int $token, int $item, string $name, string $payload): ?string;
 
     /** End a begun effect without keeping anything; a no-op when none is begun. */
-    public function effectRelease(int $token, int $item): void;
+    public function effectRelease(int $token, int $item, string $name): void;
 }

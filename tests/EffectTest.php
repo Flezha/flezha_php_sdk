@@ -111,7 +111,18 @@ final class EffectNested extends Tasklet
 {
     public function run(mixed $input, Ctx $ctx): void
     {
+        $ctx->effect('outer', static fn (): mixed => $ctx->effect('outer', static fn (): int => 1));
+    }
+}
+
+/** The inner call runs beside the outer one, so its name is used once. */
+#[Tasklet\Spec(name: 'effect_again')]
+final class EffectAgain extends Tasklet
+{
+    public function run(mixed $input, Ctx $ctx): void
+    {
         $ctx->effect('outer', static fn (): mixed => $ctx->effect('inner', static fn (): int => 1));
+        $ctx->effect('inner', static fn (): int => 2);
     }
 }
 
@@ -152,16 +163,16 @@ final class FirstKept extends RefusingSpawnBridge
         return ['run', null];
     }
 
-    public function effectEnd(int $token, int $item, string $payload): ?string
+    public function effectEnd(int $token, int $item, string $name, string $payload): ?string
     {
-        $this->calls[] = "end $payload";
+        $this->calls[] = "end $name $payload";
 
         return '{"answer":"first"}';
     }
 
-    public function effectRelease(int $token, int $item): void
+    public function effectRelease(int $token, int $item, string $name): void
     {
-        $this->calls[] = 'release';
+        $this->calls[] = "release $name";
     }
 }
 
@@ -224,13 +235,15 @@ final class EffectTest extends TestCase
         }
     }
 
-    public function testAnEffectInsideAnEffectIsRefused(): void
+    public function testANameStillRunningOrThatRanBesideAnotherIsRefused(): void
     {
-        try {
-            (new TaskletTestHarness(EffectNested::class))->feed('q');
-            self::fail('a nested effect was not refused');
-        } catch (FlezhaException $e) {
-            self::assertSame('effect.nested', $e->getCode());
+        foreach ([EffectNested::class, EffectAgain::class] as $tasklet) {
+            try {
+                (new TaskletTestHarness($tasklet))->feed('q');
+                self::fail("$tasklet was not refused");
+            } catch (FlezhaException $e) {
+                self::assertSame('effect.nested', $e->getCode());
+            }
         }
     }
 
@@ -267,7 +280,7 @@ final class EffectTest extends TestCase
         );
 
         self::assertSame(['answer' => 'first'], $returned);
-        self::assertSame(['begin 9/0/model', 'end {"answer":"second"}', 'release'], $bridge->calls);
+        self::assertSame(['begin 9/0/model', 'end model {"answer":"second"}', 'release model'], $bridge->calls);
     }
 
     public function testLocalModeRunsTheFunctionEachTimeThroughTheCore(): void

@@ -304,10 +304,10 @@ final class SyncDurableSteps extends CommitBlockChain
 
 // -- effect_block_steps ------------------------------------------------------
 //
-// The one tasklet calls an outside function through `ctx->effect`, then parks
-// until released. The input names a file the function appends one line to per
-// run, so a SIGKILL after the effect and a resume on a released runner shows
-// whether the function ran again.
+// The one tasklet makes two outside calls through `ctx->effect`, one after the
+// other, the second parking in its function until released. The input names a
+// file each function appends one line to per run, so a SIGKILL after the first
+// was kept and a resume on a released runner shows whether either ran again.
 
 #[Tasklet\Spec(name: 'effect_block')]
 final class EffectBlock extends Tasklet
@@ -322,7 +322,11 @@ final class EffectBlock extends Tasklet
     public function run(mixed $input, Ctx $ctx): void
     {
         $ctx->effect('model', static fn (): string => self::countRun($input));
-        StepsGate::blockUntilReleased();
+        $ctx->effect('search', static function () use ($input): string {
+            StepsGate::blockUntilReleased();
+
+            return self::countRun($input);
+        });
     }
 }
 

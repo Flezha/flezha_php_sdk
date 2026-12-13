@@ -100,8 +100,8 @@ final class Binding
         int32_t flz_core_spawn_result(uintptr_t ctx, uint64_t handle, uint64_t timeout_ms, char **out, size_t *out_len);
         int32_t flz_core_part(uintptr_t ctx, uint64_t token, uint32_t item, const char *payload, size_t payload_len);
         int32_t flz_core_effect_begin(uintptr_t ctx, uint64_t token, uint32_t item, const char *name, char **out, size_t *out_len);
-        int32_t flz_core_effect_end(uintptr_t ctx, uint64_t token, uint32_t item, const char *payload, size_t payload_len, char **out, size_t *out_len);
-        int32_t flz_core_effect_release(uintptr_t ctx, uint64_t token, uint32_t item);
+        int32_t flz_core_effect_end(uintptr_t ctx, uint64_t token, uint32_t item, const char *name, const char *payload, size_t payload_len, char **out, size_t *out_len);
+        int32_t flz_core_effect_release(uintptr_t ctx, uint64_t token, uint32_t item, const char *name);
         int32_t flz_core_admin_call(uintptr_t ctx, const char *verb, const char *args, char **result_out, size_t *result_len_out);
         int32_t flz_core_send_message(uintptr_t ctx, const char *relay_id, const char *channel, const char *message, size_t len, const char *msg_id, const char *key, int32_t local, char **result_out, size_t *result_len_out);
         int32_t flz_core_relays(uintptr_t ctx, char **buf_out, size_t *len_out);

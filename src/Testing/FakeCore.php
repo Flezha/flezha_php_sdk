@@ -40,8 +40,11 @@ final class FakeCore implements SpawnBridge
     /** @var array<string, int> this invocation's count of each effect name */
     private array $ordinals = [];
 
-    /** @var array{string, int}|null the effect whose function is running */
-    private ?array $running = null;
+    /** @var array<string, int> the ordinal of each effect whose function is running */
+    private array $running = [];
+
+    /** @var array<string, true> the names that ran beside another call */
+    private array $beside = [];
 
     public function __construct(private readonly string $tasklet)
     {
@@ -58,7 +61,8 @@ final class FakeCore implements SpawnBridge
         }
         $this->replaying = $replay;
         $this->ordinals = [];
-        $this->running = null;
+        $this->running = [];
+        $this->beside = [];
     }
 
     /** End an input: a replayed one must have asked for every result its live run kept. */
@@ -125,8 +129,11 @@ final class FakeCore implements SpawnBridge
         if ($name === '' || strlen($name) > self::MAX_EFFECT_NAME) {
             throw new FlezhaException('effect.bad_name', ['name' => Json::encode($name)]);
         }
-        if ($this->running !== null) {
+        if (isset($this->running[$name]) || isset($this->beside[$name])) {
             throw new FlezhaException('effect.nested', ['name' => $name]);
+        }
+        if ($this->running !== []) {
+            $this->beside += array_fill_keys([...array_keys($this->running), $name], true);
         }
 
         $ordinal = $this->ordinals[$name] ?? 0;
@@ -137,24 +144,24 @@ final class FakeCore implements SpawnBridge
         if ($this->replaying) {
             throw new EffectReplayMismatch($this->tasklet, $name, 'ran its function');
         }
-        $this->running = [$name, $ordinal];
+        $this->running[$name] = $ordinal;
 
         return ['run', null];
     }
 
     /** Keep a live input's result, as the controller does. */
-    public function effectEnd(int $token, int $item, string $payload): ?string
+    public function effectEnd(int $token, int $item, string $name, string $payload): ?string
     {
-        [$name, $ordinal] = $this->running ?? throw new \LogicException('an end follows a begin that runs');
+        $ordinal = $this->running[$name] ?? throw new \LogicException('an end follows a begin that runs');
         $this->effects[$name][$ordinal] = $payload;
         $this->keptEffects[array_key_last($this->keptEffects)] = $this->effects;
-        $this->running = null;
+        unset($this->running[$name]);
 
         return null;
     }
 
-    public function effectRelease(int $token, int $item): void
+    public function effectRelease(int $token, int $item, string $name): void
     {
-        $this->running = null;
+        unset($this->running[$name]);
     }
 }

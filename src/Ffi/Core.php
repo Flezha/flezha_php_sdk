@@ -425,7 +425,7 @@ final class Core implements SpawnBridge
         }, $kept];
     }
 
-    public function effectEnd(int $token, int $item, string $payload): ?string
+    public function effectEnd(int $token, int $item, string $name, string $payload): ?string
     {
         $first = null;
         // The function's own result keeps no buffer, which leaves `$first` null.
@@ -434,6 +434,7 @@ final class Core implements SpawnBridge
                 $this->live(),
                 $token,
                 $item,
+                $name,
                 $payload,
                 strlen($payload),
                 FFI::addr($out),
@@ -445,9 +446,9 @@ final class Core implements SpawnBridge
         return $first;
     }
 
-    public function effectRelease(int $token, int $item): void
+    public function effectRelease(int $token, int $item, string $name): void
     {
-        $this->check($this->ffi->flz_core_effect_release($this->live(), $token, $item));
+        $this->check($this->ffi->flz_core_effect_release($this->live(), $token, $item, $name));
     }
 
     /**

@@ -39,12 +39,12 @@ abstract class RefusingSpawnBridge implements SpawnBridge
         throw self::unexpected(__FUNCTION__);
     }
 
-    public function effectEnd(int $token, int $item, string $payload): ?string
+    public function effectEnd(int $token, int $item, string $name, string $payload): ?string
     {
         throw self::unexpected(__FUNCTION__);
     }
 
-    public function effectRelease(int $token, int $item): void
+    public function effectRelease(int $token, int $item, string $name): void
     {
         throw self::unexpected(__FUNCTION__);
     }
