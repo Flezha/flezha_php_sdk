@@ -6,6 +6,9 @@ exclusivity, durability, retries, timers, credit, routing, steps runs and
 reconnect all live in the core. This package brings the authoring surface, the
 codec for user types, the concurrency host and idiomatic errors.
 
+[Flezha](https://github.com/flezha/flezha) runs many lightweight, composable workers, called relays,
+in one distributed, durable runtime.
+
 **Support tier:**
 [tier 2](https://github.com/flezha/flezha/blob/main/docs/public/publishing/maturity.md#sdk-php),
 passes the full conformance run in CI exactly as tier 1 does, with every capability
